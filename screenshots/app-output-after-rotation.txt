@@ -1,0 +1,20 @@
+==================================================
+  Secrets Manager Demo — 13:22:58
+==================================================
+
+[1] Retrieving secret from Secrets Manager...
+
+[2] Connection info (password masked):
+    Host:     mydb.cluster-abc.us-east-1.rds.amazonaws.com
+    Port:     5432
+    Database: appdb
+    Username: app_user
+    Password: Ro***************2!
+
+[3] Authentication method:
+    No hardcoded credentials — using EC2 IAM Instance Profile
+    Credentials: retrieved at runtime from Secrets Manager
+
+    Secret ARN: lab/m8-05/db-credentials
+
+==================================================
