@@ -1,110 +1,44 @@
-# Lab M8.05 - Store First Secret in Secure System (Secrets Manager)
+# Lab M8-05: EC2 App with AWS Secrets Manager
 
-**Repository:** [https://github.com/cloud-engineering-bootcamp/ce-lab-store-first-secret](https://github.com/cloud-engineering-bootcamp/ce-lab-store-first-secret)
+This lab demonstrates how an EC2 application can securely retrieve database credentials from AWS Secrets Manager using an IAM Instance Profile — no hardcoded secrets required.
 
-**Activity Type:** Individual  
-**Estimated Time:** 45 minutes
+## Components
 
-## Learning Objectives
+| Resource | Name |
+|---|---|
+| Secret | `lab/m8-05/db-credentials` |
+| IAM Policy | `lab-m8-05-secret-access` |
+| IAM Role | `lab-m8-05-ec2-role` |
+| Instance Profile | `lab-m8-05-instance-profile` |
+| EC2 Instance | `lab-m8-05-app` (t3.micro, Amazon Linux 2) |
 
-- [ ] Store secrets in AWS Secrets Manager
-- [ ] Retrieve secrets from an application
-- [ ] Configure automatic secret rotation
-- [ ] Remove hardcoded credentials from code
+## How It Works
 
-## Prerequisites
+1. The EC2 instance launches with `lab-m8-05-instance-profile` attached
+2. boto3 retrieves temporary credentials automatically via the EC2 IMDS (Instance Metadata Service)
+3. The Python app calls `secretsmanager:GetSecretValue` at runtime
+4. No access keys are stored anywhere on the instance
 
-- [ ] AWS account
-- [ ] Python or Node.js installed locally
-- [ ] RDS database (or mock credentials)
-- [ ] Completed Module 8 Lesson 5
+## Files
 
-## Task
+- `app.py` — Python application that retrieves and displays credentials
+- `secret-access-policy.json` — Least-privilege IAM policy (GetSecretValue + DescribeSecret on one secret)
+- `ec2-trust-policy.json` — IAM trust policy allowing EC2 to assume the role
+- `lab-report.md` — Architecture summary, analysis, and reflection
 
-Migrate hardcoded database credentials to Secrets Manager, retrieve them in application code, and configure rotation.
-
-## Step-by-Step Instructions
-
-### Step 1: Create Secret
-
-```bash
-# Store database password
-aws secretsmanager create-secret \
-  --name prod/db/postgres \
-  --description "Production PostgreSQL credentials" \
-  --secret-string '{
-    "username":"dbadmin",
-    "password":"SuperSecretPassword123!",
-    "host":"mydb.abc123.us-east-1.rds.amazonaws.com",
-    "port":5432,
-    "database":"myapp"
-  }'
-```
-
-### Step 2: Retrieve Secret in Python Application
-
-```python
-# app.py
-import boto3
-import json
-
-def get_secret():
-    client = boto3.client('secretsmanager', region_name='us-east-1')
-    response = client.get_secret_value(SecretId='prod/db/postgres')
-    secret = json.loads(response['SecretString'])
-    return secret
-
-# Usage
-db_creds = get_secret()
-connection = psycopg2.connect(
-    host=db_creds['host'],
-    user=db_creds['username'],
-    password=db_creds['password'],
-    database=db_creds['database']
-)
-```
-
-### Step 3: Configure Rotation
+## Running the App
 
 ```bash
-# Enable automatic rotation (30 days)
-aws secretsmanager rotate-secret \
-  --secret-id prod/db/postgres \
-  --rotation-lambda-arn arn:aws:lambda:us-east-1:123456789012:function:SecretsManagerRotation \
-  --rotation-rules AutomaticallyAfterDays=30
+python3 ~/app.py
 ```
 
-### Step 4: Test Retrieval
+## Secret Rotation
 
+To simulate rotation (from local machine):
 ```bash
-# Run application and verify it connects to database
-python app.py
+aws secretsmanager put-secret-value \
+  --secret-id lab/m8-05/db-credentials \
+  --secret-string '{"username":"app_user","password":"RotatedPassword-v2!",...}'
 ```
 
-### Step 5: Remove Hardcoded Credentials
-
-**Before (BAD):**
-```python
-password = "SuperSecretPassword123!"
-```
-
-**After (GOOD):**
-```python
-db_creds = get_secret()
-password = db_creds['password']
-```
-
-## Submission
-
-- Modified `app.py` with Secrets Manager integration
-- Screenshot of secret in Secrets Manager
-- Documentation of rotation configuration
-
-## Verification Checklist
-
-- [ ] Secret stored in Secrets Manager
-- [ ] Application retrieves secret successfully
-- [ ] Rotation configured (or documented why not applicable)
-- [ ] No hardcoded credentials in code
-
-**Good luck! 🔒**
+Re-run `app.py` — it picks up the new password immediately, no restart needed.
